@@ -40,11 +40,25 @@ export default function App() {
   }, [])
 
   async function loadUserProfile(userId: string) {
-    const { data } = await supabase
+    let { data } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', userId)
       .single()
+
+    // Profile may not exist yet if trigger didn't fire — create it
+    if (!data) {
+      const { data: { user: authUser } } = await supabase.auth.getUser()
+      const fallbackName = authUser?.user_metadata?.full_name
+        || authUser?.email?.split('@')[0]
+        || 'User'
+      const { data: created } = await supabase
+        .from('profiles')
+        .upsert({ id: userId, full_name: fallbackName })
+        .select()
+        .single()
+      data = created
+    }
 
     if (data) {
       setUser(data)

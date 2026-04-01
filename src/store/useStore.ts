@@ -27,7 +27,7 @@ interface StoreState {
 
   createSection: (projectId: string, name: string) => Promise<Section | null>
 
-  createTask: (title: string, projectId: string | null, sectionId: string | null) => Promise<Task | null>
+  createTask: (title: string, projectId: string | null, sectionId: string | null, due?: string | null) => Promise<Task | null>
   updateTask: (id: string, updates: Partial<Task>) => Promise<void>
   deleteTask: (id: string) => Promise<void>
   toggleTask: (id: string) => Promise<void>
@@ -225,17 +225,18 @@ export const useStore = create<StoreState>((set, get) => ({
     return data
   },
 
-  createTask: async (title, projectId, sectionId) => {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) return null
+  createTask: async (title, projectId, sectionId, due?: string | null) => {
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.user) return null
 
     const { data, error } = await supabase
       .from('tasks')
-      .insert({ title, project_id: projectId, section_id: sectionId, owner_id: user.id })
+      .insert({ title, project_id: projectId, section_id: sectionId, owner_id: session.user.id, due: due ?? null })
       .select()
       .single()
 
-    if (error || !data) return null
+    if (error) { console.error('createTask error:', error); return null }
+    if (!data) return null
 
     if (projectId) {
       await get().loadProjects()
